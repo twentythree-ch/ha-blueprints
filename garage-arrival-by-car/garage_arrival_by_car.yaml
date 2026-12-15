@@ -7,7 +7,9 @@ blueprint:
     ### How it works
     The door opens when **all** of these are true:
     - 📍 Your phone **enters the approach zone** around your home
-    - 🚗 Your phone is **connected to the car** (in-car sensor is `on`)
+    - 🚗 Your phone is **connected to the car** (in-car sensor is `on`, or
+      was `on` until at most the *car connection tolerance* ago, so a brief
+      Android Auto dropout on arrival doesn't block the opening)
     - 🚪 The garage door is **closed**
     - ⏱️ Your phone has been **away for at least the minimum time** (guards
       against GPS jitter right after you drive off)
@@ -105,6 +107,23 @@ blueprint:
               unit_of_measurement: min
               mode: box
 
+        car_grace_seconds:
+          name: Car Connection Tolerance (seconds)
+          description: >
+            The in-car sensor still counts as connected if it turned off at
+            most this long ago. Wireless Android Auto often drops for a few
+            seconds right when the phone joins the home Wi-Fi, which is also
+            when the location update arrives. Set to 0 to require the sensor
+            to be on at the moment of the zone entry.
+          default: 60
+          selector:
+            number:
+              min: 0
+              max: 300
+              step: 5
+              unit_of_measurement: s
+              mode: box
+
         notify_devices:
           name: Notification Targets
           description: >
@@ -125,6 +144,8 @@ blueprint:
 
 # Make inputs available as variables for use in Jinja2 templates.
 variables:
+  car_sensor: !input car_sensor
+  car_grace_seconds: !input car_grace_seconds
   min_away_minutes: !input min_away_minutes
   notify_devices: !input notify_devices
   opened_message: !input opened_message
@@ -136,10 +157,18 @@ triggers:
     event: enter
 
 conditions:
-  # Only when driving: the phone is connected to the car.
-  - condition: state
-    entity_id: !input car_sensor
-    state: "on"
+  # Only when driving: the phone is connected to the car, or was until
+  # moments ago (tolerates short connection dropouts on arrival).
+  - condition: or
+    conditions:
+      - condition: state
+        entity_id: !input car_sensor
+        state: "on"
+      - condition: template
+        value_template: >
+          {% set s = states[car_sensor] %}
+          {{ s is not none and s.state == 'off'
+             and (now() - s.last_changed).total_seconds() <= car_grace_seconds }}
 
   # Only when the door is fully closed (not open, opening or closing).
   - condition: state
