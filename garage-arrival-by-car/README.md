@@ -22,7 +22,7 @@ the approach is detected by your phone entering a zone around your home.
 
 | Trigger | Conditions | Action |
 |---------|------------|--------|
-| Phone enters the **Approach Zone** | In-car sensor is `on` · Garage door is `closed` · Phone's location state unchanged for ≥ **Minimum Time Away** | Open the garage door · Optional push notification |
+| Phone enters the **Approach Zone** | In-car sensor is `on` (or turned off at most **Car Connection Tolerance** ago) · Garage door is `closed` · Phone's location state unchanged for ≥ **Minimum Time Away** | Open the garage door · Optional push notification |
 
 | Situation | Result |
 |-----------|--------|
@@ -39,6 +39,7 @@ the approach is detected by your phone entering a zone around your home.
 | **In-Car Sensor** | – | On while the phone is connected to the car |
 | **Garage Door** | – | Cover to open |
 | **Approach Zone** | – | Zone whose entry triggers the opening |
+| **Car Connection Tolerance** | 60 s | In-car sensor still counts as on if it turned off at most this long ago (0 = must be on) |
 | **Minimum Time Away** | 5 min | Location state must have been unchanged this long before the zone entry counts |
 | **Notification Targets** | *(empty)* | Companion App devices to notify when the door opens |
 | **Opened Notification Message** | `Garage opened – welcome home` | Notification text |
@@ -67,6 +68,12 @@ the approach is detected by your phone entering a zone around your home.
 
 ## Notes
 
+- Connection dropouts: wireless Android Auto often disconnects for a few
+  seconds when the phone joins the home Wi-Fi, which is exactly when the
+  location update that triggers the zone entry tends to arrive. *Car
+  Connection Tolerance* covers this. The trade-off: if you park inside the
+  tolerance window and the phone enters the zone right after, the door
+  still opens.
 - Passengers: if your phone connects to Android Auto in someone else's car,
   the door opens too.
 - Security: the trust model equals that of your phone. Anyone who has your
